@@ -1517,7 +1517,7 @@
                       class="toc-item"
                       class:active={h.id === activeHeadingId}
                       type="button"
-                      style="padding-left:{6 + (h.level - 1) * 10}px"
+                      style="padding-left:{8 + (h.level - 1) * 12}px"
                       title={h.text}
                       onclick={() => jumpHeading(h)}
                     >
@@ -1584,7 +1584,7 @@
             class="toc-item"
             class:active={h.id === activeHeadingId}
             type="button"
-            style="padding-left:{6 + (h.level - 1) * 10}px"
+            style="padding-left:{8 + (h.level - 1) * 12}px"
             title={h.text}
             onclick={() => jumpHeading(h)}
           >
