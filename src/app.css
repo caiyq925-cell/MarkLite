@@ -665,9 +665,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 }
 .preview-body > .preview-host { min-width: 0; }
 /* 侧栏打开时正文右边距收窄：内容只往左让出「留白不够的那一部分」 */
-.preview-body.outline-open > .preview-host { padding-right: max(24px, 4%); }
+.preview-body.outline-open > .preview-host { padding-right: max(16px, 2%); }
 .outline-pane {
-  flex: 0 0 180px;
+  /* 固定宽度；min-width:0 防止被超长标题的最小内容宽度撑开 */
+  flex: 0 0 220px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -701,6 +703,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .outline-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
 }
 /* CodeMirror 搜索面板：确保可见、贴合主题 */
