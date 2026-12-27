@@ -10,6 +10,7 @@
   import { pushRecent, timeAgo } from "./lib/recents";
   import { attachPreviewLinks } from "./lib/preview-links";
   import { attachCodeCopy } from "./lib/code-copy";
+  import { attachTableTools, copyTable } from "./lib/table-tools";
   import { createEditor, type EditorHandle } from "./lib/editor";
   import { extractHeadings } from "./lib/toc";
   import { renderPreview } from "./lib/preview";
@@ -60,6 +61,9 @@
   let previewFindRaf = 0;
   let tocRailEl: HTMLDivElement | undefined = $state();
   let tocPanelEl: HTMLDivElement | undefined = $state();
+  // 大纲侧栏：固定显示在预览区右侧，由圆点条顶部的按钮开合；不写入配置，每次启动默认收起
+  let outlineOpen = $state(false);
+  let outlineEl: HTMLElement | undefined = $state();
   let tocCloseTimer = 0;
   let dragging = false;
   let splitRatio = $state(0.5);
@@ -881,6 +885,52 @@
     }
   }
 
+  // ── 表格放大 ─────────────────────────────────────────────────────────
+  // 与图表放大共用 .zoom-backdrop / .zoom-container 外壳，但表格按字号放大：
+  // 放大后表格按面板宽度重新排布、单元格自动换行，靠上下滚动查看，不做等比缩放和拖动。
+  const TABLE_ZOOM_FONT = 16; // 预览区表格是 13px
+  const TABLE_ZOOM_MIN = 12;
+  const TABLE_ZOOM_MAX = 40;
+  let tableZoomOpen = $state(false);
+  let tableZoomHtml = $state("");
+  let tableZoomFont = $state(TABLE_ZOOM_FONT);
+  let tableZoomCopyState = $state<"idle" | "copied" | "failed">("idle");
+  let tableZoomEl: HTMLDivElement | undefined = $state();
+  let tableZoomReturnFocus: HTMLElement | null = null;
+  let tableZoomCopyTimer: number | undefined;
+
+  function openTableZoom(table: HTMLTableElement, btn: HTMLElement) {
+    tableZoomHtml = table.outerHTML;
+    tableZoomFont = TABLE_ZOOM_FONT;
+    tableZoomCopyState = "idle";
+    tableZoomReturnFocus = btn;
+    tableZoomOpen = true;
+  }
+
+  function closeTableZoom() {
+    tableZoomOpen = false;
+    tableZoomHtml = "";
+    window.clearTimeout(tableZoomCopyTimer);
+    tableZoomCopyState = "idle";
+    tableZoomReturnFocus?.focus({ preventScroll: true });
+    tableZoomReturnFocus = null;
+  }
+
+  function stepTableZoomFont(delta: number) {
+    tableZoomFont = Math.min(TABLE_ZOOM_MAX, Math.max(TABLE_ZOOM_MIN, tableZoomFont + delta));
+  }
+
+  async function copyZoomedTable() {
+    // 弹层里的表格由 {@html} 渲染，从同一份 HTML 重建一个游离节点来生成两种格式
+    const tpl = document.createElement("template");
+    tpl.innerHTML = tableZoomHtml;
+    const table = tpl.content.querySelector("table");
+    const ok = table ? await copyTable(table) : false;
+    tableZoomCopyState = ok ? "copied" : "failed";
+    window.clearTimeout(tableZoomCopyTimer);
+    tableZoomCopyTimer = window.setTimeout(() => (tableZoomCopyState = "idle"), 2000);
+  }
+
   // 点击预览区：捕获图表放大按钮
   function onPreviewPointerDown(e: PointerEvent) {
     // 点击预览区时让它获得焦点，使 Ctrl+F 能识别焦点在预览（查找预览内容）
@@ -933,6 +983,13 @@
 
   function cancelTocClose() {
     window.clearTimeout(tocCloseTimer);
+  }
+
+  function toggleOutline() {
+    outlineOpen = !outlineOpen;
+    // 侧栏展开后圆点条隐藏，悬停弹出的浮层也随之关闭
+    window.clearTimeout(tocCloseTimer);
+    tocOpen = false;
   }
 
   function onTocPointerDown(e: PointerEvent) {
@@ -1003,11 +1060,13 @@
     host.addEventListener("pointerdown", onPreviewPointerDown);
     const detachLinks = attachPreviewLinks(host, previewLinkActions());
     const detachCodeCopy = attachCodeCopy(host);
+    const detachTableTools = attachTableTools(host, openTableZoom);
     previewScrollUnlisten = () => {
       host.removeEventListener("scroll", onPreviewScroll);
       host.removeEventListener("pointerdown", onPreviewPointerDown);
       detachLinks();
       detachCodeCopy();
+      detachTableTools();
     };
     return () => {
       previewScrollUnlisten?.();
@@ -1015,10 +1074,25 @@
     };
   });
 
+  // 表格放大弹层：打开时把焦点移进弹层（Esc 关闭不依赖焦点落在哪里），
+  // 表格里的链接沿用预览区的点击处理，避免 WebView 被默认导航带走
+  $effect(() => {
+    const el = tableZoomEl;
+    if (!tableZoomOpen || !el) return;
+    el.focus({ preventScroll: true });
+    return attachPreviewLinks(el, previewLinkActions());
+  });
+
   // 高亮项变化时，保证弹层内当前标题可见
   $effect(() => {
     if (!tocOpen || !activeHeadingId || !tocPanelEl) return;
     tocPanelEl.querySelector<HTMLElement>(".toc-item.active")?.scrollIntoView({ block: "nearest" });
+  });
+
+  // 大纲侧栏同理
+  $effect(() => {
+    if (!outlineOpen || !activeHeadingId || !outlineEl) return;
+    outlineEl.querySelector<HTMLElement>(".toc-item.active")?.scrollIntoView({ block: "nearest" });
   });
 
   function nextTab() {
@@ -1058,6 +1132,14 @@
 
   function onKey(e: KeyboardEvent) {
     const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape" && tableZoomOpen) {
+      closeTableZoom();
+      return;
+    }
+    if (e.key === "Escape" && outlineOpen) {
+      outlineOpen = false;
+      return;
+    }
     if (e.key === "Escape" && tocOpen) {
       cancelTocClose();
       tocOpen = false;
@@ -1228,6 +1310,10 @@
     destroyEditor();
   });
 </script>
+
+{#snippet iconList()}
+  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+{/snippet}
 
 <div class="shell" role="application">
   <header class="titlebar" data-tauri-drag-region="deep">
@@ -1409,35 +1495,76 @@
               <button type="button" title="关闭 (Esc)" onclick={closePreviewFind}>×</button>
             </div>
           {/if}
-          <div class="preview-host" tabindex="-1" bind:this={previewHost}><div class="preview-content"></div></div>
+          <div class="preview-body" class:outline-open={outlineOpen && headings.length > 0}>
+            <div class="preview-host" tabindex="-1" bind:this={previewHost}><div class="preview-content"></div></div>
+            {#if outlineOpen && headings.length > 0}
+              <aside class="outline-pane" bind:this={outlineEl} aria-label="大纲侧栏">
+                <div class="outline-header">
+                  <button
+                    class="outline-toggle"
+                    type="button"
+                    title="收起大纲"
+                    aria-label="收起大纲"
+                    aria-pressed="true"
+                    onclick={() => (outlineOpen = false)}
+                  >{@render iconList()}</button>
+                  <h2>大纲</h2>
+                  <button class="toc-close" type="button" title="收起大纲" onclick={() => (outlineOpen = false)}>×</button>
+                </div>
+                <div class="outline-body">
+                  {#each headings as h (h.id)}
+                    <button
+                      class="toc-item"
+                      class:active={h.id === activeHeadingId}
+                      type="button"
+                      style="padding-left:{6 + (h.level - 1) * 10}px"
+                      title={h.text}
+                      onclick={() => jumpHeading(h)}
+                    >
+                      {h.text}
+                    </button>
+                  {/each}
+                </div>
+              </aside>
+            {/if}
+          </div>
         </div>
       </div>
     </div>
   {/if}
 
-  {#if active && headings.length > 0}
+  {#if active && headings.length > 0 && !outlineOpen}
     <div
       class="toc-rail"
       bind:this={tocRailEl}
       style="right:{railRight}px"
       role="navigation"
       aria-label="大纲导航"
-      onmouseenter={openTocFromRail}
       onmouseleave={scheduleTocClose}
     >
-      {#each headings as h (h.id)}
-        <button
-          type="button"
-          class="rail-dot"
-          class:active={h.id === activeHeadingId}
-          title={h.text}
-          onclick={() => jumpHeading(h)}
-        ></button>
-      {/each}
+      <button
+        class="rail-toggle"
+        type="button"
+        title="展开大纲"
+        aria-label="展开大纲"
+        aria-pressed="false"
+        onclick={toggleOutline}
+      >{@render iconList()}</button>
+      <div class="rail-dots" role="presentation" onmouseenter={openTocFromRail}>
+        {#each headings as h (h.id)}
+          <button
+            type="button"
+            class="rail-dot"
+            class:active={h.id === activeHeadingId}
+            title={h.text}
+            onclick={() => jumpHeading(h)}
+          ></button>
+        {/each}
+      </div>
     </div>
   {/if}
 
-  {#if tocOpen && active}
+  {#if tocOpen && active && !outlineOpen}
     <div
       class="toc-popup"
       bind:this={tocPanelEl}
@@ -1458,6 +1585,7 @@
             class:active={h.id === activeHeadingId}
             type="button"
             style="padding-left:{6 + (h.level - 1) * 10}px"
+            title={h.text}
             onclick={() => jumpHeading(h)}
           >
             {h.text}
@@ -1533,6 +1661,46 @@
             class="zoom-svg-inner"
             style={`transform: translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomScale});`}
           >{@html zoomSvg}</div>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if tableZoomOpen}
+    <!-- 点击暗色背景关闭；Esc 由窗口级按键处理负责 -->
+    <div
+      class="zoom-backdrop"
+      role="presentation"
+      onclick={(e) => { if (e.target === e.currentTarget) closeTableZoom(); }}
+    >
+      <div
+        class="zoom-container"
+        role="dialog"
+        aria-modal="true"
+        aria-label="表格放大"
+        tabindex="-1"
+        bind:this={tableZoomEl}
+      >
+        <div class="zoom-header">
+          <span class="zoom-title">表格</span>
+          <span class="zoom-scale">{tableZoomFont}px</span>
+          <div class="zoom-actions">
+            <button type="button" title="缩小" onclick={() => stepTableZoomFont(-2)} disabled={tableZoomFont <= TABLE_ZOOM_MIN}>−</button>
+            <button type="button" title="放大" onclick={() => stepTableZoomFont(2)} disabled={tableZoomFont >= TABLE_ZOOM_MAX}>+</button>
+            <button type="button" title="重置" onclick={() => (tableZoomFont = TABLE_ZOOM_FONT)}>⟳</button>
+            <button
+              type="button"
+              class="zoom-copy"
+              title="复制表格"
+              class:copied={tableZoomCopyState === "copied"}
+              class:failed={tableZoomCopyState === "failed"}
+              onclick={copyZoomedTable}
+            >{tableZoomCopyState === "copied" ? "已复制" : tableZoomCopyState === "failed" ? "复制失败" : "复制"}</button>
+            <button type="button" title="关闭 (Esc)" onclick={closeTableZoom}>×</button>
+          </div>
+        </div>
+        <div class="zoom-table-wrap" style={`--zoom-font: ${tableZoomFont}px`}>
+          <div class="zoom-table-inner">{@html tableZoomHtml}</div>
         </div>
       </div>
     </div>

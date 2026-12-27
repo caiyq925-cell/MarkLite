@@ -412,13 +412,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   top: 50%;
   right: 24px;
   transform: translateY(-50%);
-  width: 20px;
+  width: 24px;
   max-height: 60vh;
-  padding: 8px 4px;
+  padding: 6px 3px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-evenly;
+  justify-content: flex-start;
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-elev) 78%, transparent);
   backdrop-filter: blur(6px);
@@ -426,6 +426,31 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   box-shadow: var(--float-shadow);
   overflow: hidden;
   z-index: 25;
+}
+/* 圆点条顶部的「展开大纲」按钮 */
+.rail-toggle {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.rail-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); }
+.rail-dots {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  overflow: hidden;
 }
 .rail-dot {
   width: 5px;
@@ -491,16 +516,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   line-height: 1;
 }
 .toc-close:hover { background: var(--border); color: var(--text); }
-.toc-popup button.toc-item {
+/* 标题列表：悬停浮层和右侧大纲侧栏共用，单行省略 */
+:is(.toc-popup, .outline-body) button.toc-item {
   display: block;
   width: 100%;
   text-align: left;
   padding: 4px 6px;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 12px;
   flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.toc-popup button.toc-item.active {
+:is(.toc-popup, .outline-body) button.toc-item.active {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--accent);
 }
@@ -627,6 +656,53 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   overflow: auto;
   position: relative;
 }
+/* 预览区：正文滚动区 + 可选的右侧大纲侧栏并排 */
+.preview-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+}
+.preview-body > .preview-host { min-width: 0; }
+/* 侧栏打开时正文右边距收窄：内容只往左让出「留白不够的那一部分」 */
+.preview-body.outline-open > .preview-host { padding-right: max(24px, 4%); }
+.outline-pane {
+  flex: 0 0 180px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 8px 8px 12px 0;
+  padding: 6px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--float-shadow);
+  animation: fade-in 0.12s ease;
+}
+.outline-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.outline-header h2 { flex: 1; font-size: 12px; font-weight: 600; margin: 0; color: var(--muted); }
+.outline-toggle {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.outline-toggle:hover { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.outline-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
 /* CodeMirror 搜索面板：确保可见、贴合主题 */
 .cm-search {
   background: var(--bg-elev);
@@ -739,6 +815,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 }
 .preview-host pre code { background: transparent; border: none; color: inherit; padding: 0; border-radius: 0; }
 .preview-host .code-block { position: relative; }
+/* 右侧留出复制按钮的位置：第一行滚到最右时末尾不会被常驻的按钮挡住 */
+.preview-host .code-block pre { padding-right: 44px; }
 .preview-host .code-copy {
   position: absolute;
   top: 8px;
@@ -750,32 +828,95 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   justify-content: center;
   padding: 0;
   border-radius: 6px;
+  /* 常驻显示：平时融在代码块底色里只留一个淡色图标，悬停 / 已复制 / 失败时才浮起 */
   color: var(--muted);
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  opacity: 0;
-  transition: opacity 0.15s;
+  background: var(--code-bg);
+  border: 1px solid transparent;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
   cursor: pointer;
   user-select: none;
   z-index: 10;
 }
-.preview-host .code-block:hover .code-copy,
-.preview-host .code-copy:focus-visible { opacity: 1; }
-.preview-host .code-copy:hover { color: var(--text); }
-.preview-host .code-copy .icon-check { display: none; }
-.preview-host .code-copy.copied { opacity: 1; color: var(--accent); }
-.preview-host .code-copy.copied .icon-copy { display: none; }
-.preview-host .code-copy.copied .icon-check { display: block; }
-.preview-host table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 0 0 12px; }
-.preview-host th, .preview-host td { border: 1px solid var(--table-border); padding: 5px 8px; }
-.preview-host th {
+.preview-host .code-copy:hover,
+.preview-host .code-copy:focus-visible,
+.preview-host .code-copy.copy-failed {
+  color: var(--text);
+  background: var(--bg-elev);
+  border-color: var(--border);
+}
+.preview-host .code-copy.copied {
+  color: var(--accent);
+  background: var(--bg-elev);
+  border-color: var(--border);
+}
+/* 复制反馈共用的图标切换（代码块、表格） */
+.preview-host .code-copy .icon-check,
+.preview-host .table-copy .icon-check { display: none; }
+.preview-host .code-copy.copied .icon-copy,
+.preview-host .table-copy.copied .icon-copy { display: none; }
+.preview-host .code-copy.copied .icon-check,
+.preview-host .table-copy.copied .icon-check { display: block; }
+.preview-host .copy-hint {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  pointer-events: none;
+}
+.preview-host .copy-hint:empty { display: none; }
+
+/* 表格：鼠标移上去时右上角浮出「复制 / 放大」 */
+.preview-host .table-block { position: relative; }
+.preview-host .table-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 10;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.preview-host .table-block:hover .table-tools,
+.preview-host .table-tools:focus-within,
+.preview-host .table-tools:has(.copied, .copy-failed) { opacity: 1; }
+.preview-host .table-tools button {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+  user-select: none;
+}
+.preview-host .table-tools button:hover { color: var(--text); }
+/* 表格样式同时作用于预览区和放大弹层（.zoom-table-wrap） */
+:is(.preview-host, .zoom-table-wrap) table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 0 0 12px; }
+:is(.preview-host, .zoom-table-wrap) th, :is(.preview-host, .zoom-table-wrap) td { border: 1px solid var(--table-border); padding: 5px 8px; }
+:is(.preview-host, .zoom-table-wrap) th {
   background: var(--table-head-bg);
   color: var(--table-header-text);
   font-weight: 600;
   border-bottom: 2px solid var(--table-head-border);
 }
-.preview-host tr:nth-child(even) td { background: var(--table-stripe); }
-.preview-host tr:hover td { background: var(--table-hover); }
+:is(.preview-host, .zoom-table-wrap) tr:nth-child(even) td { background: var(--table-stripe); }
+:is(.preview-host, .zoom-table-wrap) tr:hover td { background: var(--table-hover); }
 .preview-host blockquote {
   border-left: 4px solid var(--blockquote-border);
   background: var(--blockquote-bg);
@@ -1090,6 +1231,38 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   transform-origin: center center;
 }
 
+/* 表格放大弹层：字号可调，表格按面板宽度重新排布，内容多时上下滚动、表头吸顶 */
+.zoom-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* 内边距放在内层：滚动容器自带 padding 时，吸顶的表头会停在 padding 下方，内容从上面那条缝露出来 */
+.zoom-table-inner {
+  padding: 20px;
+}
+.zoom-table-wrap table {
+  font-size: var(--zoom-font, 16px);
+  margin: 0;
+  /* 吸顶表头需要 separate：折叠边框不会跟着 sticky 的 th 走 */
+  border-collapse: separate;
+  border-spacing: 0;
+  border-top: 1px solid var(--table-border);
+  border-left: 1px solid var(--table-border);
+}
+.zoom-table-wrap th,
+.zoom-table-wrap td { border: none; border-right: 1px solid var(--table-border); border-bottom: 1px solid var(--table-border); padding: 8px 12px; }
+.zoom-table-wrap th { border-bottom: 2px solid var(--table-head-border); }
+.zoom-table-wrap thead th { position: sticky; top: 0; z-index: 1; }
+.zoom-table-wrap a { color: var(--preview-link); }
+.zoom-actions .zoom-copy {
+  padding: 0 10px;
+  font-size: 12px;
+}
+.zoom-actions .zoom-copy.copied { color: var(--accent); border-color: var(--accent); }
+.zoom-actions .zoom-copy.failed { color: var(--danger-fg); background: var(--danger); border-color: var(--danger); }
+.zoom-actions button:disabled { opacity: 0.4; cursor: default; }
+
 .editor-full {
   flex: 1;
   min-width: 0;
@@ -1357,15 +1530,15 @@ pre.mermaid-error {
 }
 
 @media print {
-  .titlebar, .tabs, .toc-rail, .toc-popup, .pane:first-child, .split, .status, .dialog-backdrop { display: none !important; }
-  .workspace, .panes, .pane, .preview-host { display: block !important; height: auto !important; overflow: visible !important; }
+  .titlebar, .tabs, .toc-rail, .toc-popup, .outline-pane, .pane:first-child, .split, .status, .dialog-backdrop, .zoom-backdrop { display: none !important; }
+  .workspace, .panes, .pane, .preview-body, .preview-host { display: block !important; height: auto !important; overflow: visible !important; }
   .shell { overflow: visible; }
   /* 打印时隐藏所有装饰层 */
   .cm-inline-bold, .cm-inline-italic, .cm-inline-italic-zh,
   .cm-inline-code-chip, .cm-aside, .cm-aside-overlong,
   .cm-entity-class, .cm-entity-table, .cm-entity-method,
   .cm-block-gutter, .cm-gutter-heading, .cm-gutter-list, .cm-gutter-blockquote,
-  .cm-status-slice, .code-copy { display: none !important; }
+  .cm-status-slice, .code-copy, .table-tools { display: none !important; }
   .cm-editor { height: auto !important; }
   .cm-scroller { overflow: visible !important; }
 }
