@@ -1,6 +1,7 @@
 /* MarkLite 主题层：每个主题完整覆盖 :root 变量。
-   派生变量（--focus/--danger/--preview-link*/--fence-* 等）已在 app.css 的 :root 中声明，
-   会随 --accent/--text/--bg/--entity-aside 自动变化，无需在此重复。 */
+   派生变量（--focus、--danger、--preview-link、--fence-* 等）已在 app.css 的 :root 中声明，
+   会随 --accent/--text/--bg/--entity-aside 自动变化，无需在此重复。
+   注意：注释里不能出现「* 紧跟 /」的写法，否则注释提前结束，后面的主题规则会被整条丢弃。 */
 
 /* ---- Default (light) ---- */
 :root[data-theme="light"] {
