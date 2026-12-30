@@ -17,6 +17,7 @@
   import { scanAsides } from "./lib/cm/aside-mark";
   import { THEMES, ACCENTS, effectiveTheme, isDarkTheme, isTheme, accentForeground } from "./lib/theme";
   import appIconUrl from "./assets/app-icon.png";
+  import FeishuPanel from "./lib/feishu/FeishuPanel.svelte";
 
   let tabs = $state<DocumentTab[]>([]);
   let activeId = $state<string | null>(null);
@@ -89,6 +90,7 @@
   let unlistenSystemTheme: (() => void) | null = null;
   let unlistenFileChanged: UnlistenFn | undefined;
   let maximized = $state(false);
+  let feishuOpen = $state(false);
 
   function destroyEditor() {
     scrollUnlisten?.();
@@ -1378,6 +1380,9 @@
     </div>
 
     <div class="tb-right">
+      <button type="button" class="code-toggle feishu-entry" class:active={feishuOpen} title="飞书文档转 Markdown" aria-pressed={feishuOpen} onclick={() => (feishuOpen = !feishuOpen)}>
+        飞书转换
+      </button>
       <button type="button" class="code-toggle" class:active={sourceVisible} title={sourceVisible ? "隐藏源码" : "显示源码"} onclick={() => sourceVisible = !sourceVisible}>
         源码
       </button>
@@ -1726,3 +1731,8 @@
     </div>
     {/if}
   {/if}
+
+
+{#if feishuOpen}
+  <FeishuPanel onClose={() => (feishuOpen = false)} onOpenFile={async (path) => { feishuOpen = false; await openPath(path); }} />
+{/if}

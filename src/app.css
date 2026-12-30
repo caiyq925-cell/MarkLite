@@ -193,6 +193,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 }
 
 .titlebar {
+  position: relative;
+  z-index: 46;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;

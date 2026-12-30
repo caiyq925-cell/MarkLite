@@ -12,5 +12,15 @@ commands.allow = [
   "set_config",
   "exit_app",
   "watch_file",
-  "unwatch_file"
+  "unwatch_file",
+  "feishu_auth_status",
+  "feishu_start_auth",
+  "feishu_poll_auth",
+  "feishu_logout",
+  "feishu_convert",
+  "feishu_delete_version",
+  "feishu_delete_document",
+  "feishu_get_overview",
+  "feishu_pick_output_dir",
+  "feishu_set_output_dir"
 ]

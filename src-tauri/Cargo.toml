@@ -8,7 +8,7 @@ rust-version = "1.77"
 
 [lib]
 name = "marklite_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -25,6 +25,12 @@ dunce = "1"
 thiserror = "2"
 notify = "6"
 uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+keyring = { version = "3", features = ["windows-native", "apple-native"] }
+qrcode = "0.14"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["time"] }
 
 [profile.release]
 lto = true

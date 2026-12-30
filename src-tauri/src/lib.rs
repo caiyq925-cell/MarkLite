@@ -2,6 +2,7 @@ mod commands;
 mod encoding;
 mod file_watch;
 mod fs_safe;
+mod feishu;
 
 use commands::AppState;
 use file_watch::WatchState;
@@ -25,6 +26,7 @@ pub fn run() {
         }))
         .manage(AppState::default())
         .manage(WatchState::default())
+        .manage(feishu::FeishuState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_argv,
             commands::read_file,
@@ -37,6 +39,16 @@ pub fn run() {
             commands::exit_app,
             file_watch::watch_file,
             file_watch::unwatch_file,
+            feishu::auth::feishu_auth_status,
+            feishu::auth::feishu_start_auth,
+            feishu::auth::feishu_poll_auth,
+            feishu::auth::feishu_logout,
+            feishu::feishu_convert,
+            feishu::feishu_delete_version,
+            feishu::feishu_delete_document,
+            feishu::feishu_get_overview,
+            feishu::feishu_pick_output_dir,
+            feishu::feishu_set_output_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running MarkLite");
